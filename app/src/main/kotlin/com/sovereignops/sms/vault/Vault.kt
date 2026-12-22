@@ -4,6 +4,7 @@ import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
+import android.util.Log
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
@@ -143,14 +144,22 @@ object Vault {
     private fun setAside(context: Context, reason: String) {
         val stamp = System.currentTimeMillis()
         val base = context.getDatabasePath(DB_NAME)
+        val failedRenames = mutableListOf<String>()
         listOf("", "-wal", "-shm", "-journal").forEach { suffix ->
             val f = File(base.path + suffix)
-            if (f.exists()) f.renameTo(File(base.parentFile, "sovereign_vault.unreadable-$stamp.db$suffix"))
+            if (f.exists()) {
+                val target = File(base.parentFile, "sovereign_vault.unreadable-$stamp.db$suffix")
+                if (!f.renameTo(target)) {
+                    failedRenames.add(f.name)
+                    Log.e("SovereignVault", "Could not move unreadable vault file ${f.name} aside to ${target.name} ($reason)")
+                }
+            }
         }
+        val finalReason = if (failedRenames.isEmpty()) reason else "$reason; rename failed: ${failedRenames.joinToString()}"
         val prefs = context.getSharedPreferences(KEY_FILE, Context.MODE_PRIVATE)
         val edit = prefs.edit()
         prefs.getString(KEY_DEK, null)?.let { edit.putString("dek_unreadable_$stamp", it) }
         // commit(), not apply(): the old key must be on disk before a new vault is created.
-        edit.remove(KEY_DEK).putLong(KEY_RECOVERED, stamp).putString("recovered_reason", reason).commit()
+        edit.remove(KEY_DEK).putLong(KEY_RECOVERED, stamp).putString("recovered_reason", finalReason).commit()
     }
 }

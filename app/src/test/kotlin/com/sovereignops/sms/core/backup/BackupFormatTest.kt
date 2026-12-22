@@ -61,6 +61,19 @@ class BackupFormatTest {
     }
 
     @Test
+    fun `invalid pack fails before overwrite transaction, valid pack succeeds, merge ignores`() {
+        val badPack = "{not valid json"
+        val err = runCatching { Backup.requireValidPackForMode(RestoreMode.OVERWRITE, badPack) }.exceptionOrNull()
+        assertTrue("OVERWRITE must reject invalid pack before transaction", err is IllegalStateException)
+        assertTrue(err!!.message.orEmpty().startsWith("settings: "))
+        // Null pack or MERGE mode does not throw.
+        Backup.requireValidPackForMode(RestoreMode.OVERWRITE, null)
+        Backup.requireValidPackForMode(RestoreMode.MERGE, badPack)
+        // Valid pack passes.
+        Backup.requireValidPackForMode(RestoreMode.OVERWRITE, """{"format":"sovereign-sms/pack","version":1}""")
+    }
+
+    @Test
     fun `a newer container version is refused with a clear message`() {
         val pw = "a long synthetic password".toCharArray()
         val sealed = SovBak.seal(Backup.encode(BackupContent()), pw.copyOf(), 1L, SovBak.MIN_ITERATIONS)

@@ -7,6 +7,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.text.InputType
+import android.view.View
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -75,6 +76,7 @@ class SovereignPortabilityActivity : SimpleActivity() {
         val pad = resources.getDimensionPixelSize(org.fossify.commons.R.dimen.activity_margin)
         status = TextView(this).apply { setPadding(pad, pad * 3, pad, pad) }
         setContentView(status)
+        setupEdgeToEdge(padBottomImeAndSystem = listOf(status))
         if (savedInstanceState != null) return
         when (intent.action) {
             ACTION_PRESERVE -> Unencrypted.confirm(this, R.string.sv_unencrypted_zip, onCancel = ::finish) {
@@ -162,6 +164,8 @@ class SovereignPortabilityActivity : SimpleActivity() {
             setHint(hint)
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
             isSingleLine = true
+            isSaveEnabled = false
+            importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
         }
         val first = field(R.string.sv_backup_password)
         val second = field(R.string.sv_backup_password_again)
@@ -280,6 +284,7 @@ class SovereignPortabilityActivity : SimpleActivity() {
                     VaultPart(current.cards, current.quarantine, current.ledger),
                     VaultPart(incomingCards, c.quarantine, c.ledger), mode,
                 )
+                Backup.requireValidPackForMode(mode, c.pack)
                 val db = Vault.database(this)
                 val dao = db.dao()
                 db.runInTransaction {

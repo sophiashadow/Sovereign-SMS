@@ -29,8 +29,6 @@ class ManifestExportTest {
     /** Exported component → permission the caller must hold ("" = none: UI entry points only). */
     private val allowed = mapOf(
         ".activities.MainActivity" to "",
-        ".activities.RecycleBinConversationsActivity" to "",
-        ".activities.ArchivedConversationsActivity" to "",
         ".activities.NewConversationActivity" to "",
         ".activities.SettingsActivity" to "",
         ".services.HeadlessSmsSendService" to "android.permission.SEND_RESPOND_VIA_MESSAGE",
@@ -38,6 +36,61 @@ class ManifestExportTest {
         ".receivers.SmsReceiver" to "android.permission.BROADCAST_SMS",
         "com.android.mms.transaction.PushReceiver" to "android.permission.BROADCAST_WAP_PUSH",
     )
+
+    private fun manifestDoc(): org.w3c.dom.Document {
+        val f = listOf(File("src/main/AndroidManifest.xml"), File("app/src/main/AndroidManifest.xml")).first { it.exists() }
+        return DocumentBuilderFactory.newInstance().apply { isNamespaceAware = true }.newDocumentBuilder().parse(f)
+    }
+
+    @Test
+    fun internalActivitiesAndServicesAreExplicitlyUnexported() {
+        val privateComponents = listOf(
+            ".activities.ArchivedConversationsActivity",
+            ".activities.RecycleBinConversationsActivity",
+            "com.android.mms.transaction.TransactionService",
+            ".receivers.SmsStatusSentReceiver",
+            ".receivers.SmsStatusDeliveredReceiver",
+        )
+        val byName = components().associateBy { it.attr("name") }
+        for (name in privateComponents) {
+            val c = byName.getValue(name)
+            assertEquals("$name must be explicitly unexported", "false", c.attr("exported"))
+        }
+    }
+
+    @Test
+    fun useBiometricPermissionIsRetained() {
+        val toolsNs = "http://schemas.android.com/tools"
+        val perms = manifestDoc().getElementsByTagName("uses-permission")
+        for (i in 0 until perms.length) {
+            val el = perms.item(i) as Element
+            if (el.attr("name") == "android.permission.USE_BIOMETRIC") {
+                assertTrue(
+                    "USE_BIOMETRIC must not be removed (needed for Quick Cover BiometricPrompt)",
+                    el.getAttributeNS(toolsNs, "node") != "remove",
+                )
+            }
+        }
+    }
+
+    @Test
+    fun deviceTransferExcludesDatabaseAndSovereignPrefs() {
+        val f = listOf(
+            File("src/main/res/xml/sovereign_data_extraction_rules.xml"),
+            File("app/src/main/res/xml/sovereign_data_extraction_rules.xml"),
+        ).first { it.exists() }
+        val doc = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(f)
+        val dt = doc.getElementsByTagName("device-transfer").item(0) as Element
+        val excludes = dt.getElementsByTagName("exclude")
+        val pairs = (0 until excludes.length).map { i ->
+            val el = excludes.item(i) as Element
+            el.getAttribute("domain") to el.getAttribute("path")
+        }.toSet()
+        assertTrue("device-transfer must exclude entire database domain", ("database" to "") in pairs)
+        assertTrue("device-transfer must exclude sovereign_sms.xml", ("sharedpref" to "sovereign_sms.xml") in pairs)
+        assertTrue("device-transfer must exclude sovereign_vault_key.xml", ("sharedpref" to "sovereign_vault_key.xml") in pairs)
+        assertTrue("device-transfer must exclude sovereign_sealed.xml", ("sharedpref" to "sovereign_sealed.xml") in pairs)
+    }
 
     @Test
     fun onlyAllowListedComponentsAreExported() {
