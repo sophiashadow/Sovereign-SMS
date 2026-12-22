@@ -82,4 +82,23 @@ class QuarantineWorkspaceTest {
         }
         org.junit.Assert.assertFalse(Workspace.visible(com.sovereignops.sms.core.rules.WorkspaceMode.QUARANTINE, com.sovereignops.sms.core.rules.Category.PERSONAL, com.sovereignops.sms.core.rules.ConversationPolicy.DEFAULT))
     }
+
+    @Test
+    fun `quick cover personal filter hides professional unknown and quarantined threads`() {
+        data class Item(val id: Int, val cat: Category, val quarantined: Boolean = false)
+        val items = listOf(
+            Item(1, Category.PERSONAL),
+            Item(2, Category.PROFESSIONAL),
+            Item(3, Category.UNKNOWN),
+            Item(4, Category.PERSONAL, quarantined = true),
+        )
+        val filtered = Workspace.filter(
+            items,
+            WorkspaceMode.PERSONAL,
+            category = { it.cat },
+            policy = { ConversationPolicy.DEFAULT },
+            quarantined = { it.quarantined },
+        )
+        assertEquals(listOf(1), filtered.map { it.id })
+    }
 }

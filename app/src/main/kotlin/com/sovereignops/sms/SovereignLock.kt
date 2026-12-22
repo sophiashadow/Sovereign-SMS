@@ -6,6 +6,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
 import org.fossify.commons.extensions.appLockManager
@@ -46,8 +47,14 @@ object SovereignLock : Application.ActivityLifecycleCallbacks {
     fun secure(activity: Activity) {
         if (Sovereign.store(activity).secureScreen) {
             activity.window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                activity.setRecentsScreenshotEnabled(false)
+            }
         } else {
             activity.window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                activity.setRecentsScreenshotEnabled(true)
+            }
         }
     }
 

@@ -90,6 +90,15 @@ object Backup {
         return c
     }
 
+    /** Validate settings pack JSON before any database transaction runs during OVERWRITE restore. */
+    fun requireValidPackForMode(mode: RestoreMode, pack: String?) {
+        if (mode == RestoreMode.OVERWRITE && pack != null) {
+            com.sovereignops.sms.core.pack.PackCodec.decode(pack).getOrElse {
+                error("settings: ${it.message ?: "Invalid file"}")
+            }
+        }
+    }
+
     /**
      * Point backed-up cards at this phone's threads: [threadFor] finds a local thread for
      * a card's numbers (null = keep the backed-up id). Two cards landing on one thread keep

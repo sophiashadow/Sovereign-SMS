@@ -13,6 +13,8 @@ import org.fossify.commons.extensions.hideKeyboard
 import org.fossify.commons.extensions.viewBinding
 import org.fossify.commons.helpers.NavigationIcon
 import org.fossify.commons.helpers.ensureBackgroundThread
+import com.sovereignops.sms.SovereignCover
+import com.sovereignops.sms.ui.SovereignInbox
 import org.fossify.messages.R
 import org.fossify.messages.adapters.ArchivedConversationsAdapter
 import org.fossify.messages.databinding.ActivityArchivedConversationsBinding
@@ -70,7 +72,7 @@ class ArchivedConversationsActivity : SimpleActivity() {
 
     private fun updateOptionsMenu(conversations: ArrayList<Conversation>) {
         binding.archiveToolbar.menu.apply {
-            findItem(R.id.empty_archive).isVisible = conversations.isNotEmpty()
+            findItem(R.id.empty_archive).isVisible = conversations.isNotEmpty() && !SovereignCover.isOn(this@ArchivedConversationsActivity)
         }
     }
 
@@ -128,13 +130,18 @@ class ArchivedConversationsActivity : SimpleActivity() {
     }
 
     private fun setupConversations(conversations: ArrayList<Conversation>) {
-        val sortedConversations = conversations.sortedWith(
+        val visible = if (SovereignCover.isOn(this)) {
+            SovereignInbox.filter(this, conversations)
+        } else {
+            conversations
+        }
+        val sortedConversations = visible.sortedWith(
             compareByDescending<Conversation> { config.pinnedConversations.contains(it.threadId.toString()) }
                 .thenByDescending { it.date }
         ).toMutableList() as ArrayList<Conversation>
 
-        showOrHidePlaceholder(conversations.isEmpty())
-        updateOptionsMenu(conversations)
+        showOrHidePlaceholder(sortedConversations.isEmpty())
+        updateOptionsMenu(sortedConversations)
 
         try {
             getOrCreateConversationsAdapter().apply {
