@@ -1,0 +1,8 @@
+---
+description: Canonical agent instructions live in AGENTS.md
+alwaysApply: true
+---
+
+Pointer file. Follow `/AGENTS.md`; do not add duplicate rules here.
+
+@AGENTS.md
