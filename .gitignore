@@ -20,3 +20,12 @@ fastlane/report.xml
 *.pk8
 *.pem
 signing.env
+
+# Local AI tool caches & secret hygiene
+.env
+.env.*
+!.env.example
+*.key
+.claude/settings.local.json
+.opencode/
+*.ai-scratch*
